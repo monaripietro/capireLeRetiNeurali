@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Laboratorio Neurale Interattivo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #0f172a; color: #e2e8f0; }
+        
+        /* Custom Range Slider Styling */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 20px;
+            width: 20px;
+            border-radius: 50%;
+            background: #3b82f6;
+            cursor: pointer;
+            margin-top: -8px;
+            box-shadow: 0 0 10px rgba(59, 130, 246, 0.5);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #334155;
+            border-radius: 2px;
+        }
+
+        /* Canvas Grid */
+        canvas {
+            image-rendering: pixelated; 
+        }
+
+        /* Animations */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.5s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4 md:p-8 flex flex-col">
+
+    <!-- Header & Navigation -->
+    <header class="max-w-7xl mx-auto w-full flex flex-col md:flex-row justify-between items-center mb-6 gap-4 border-b border-gray-700 pb-6">
+        <div>
+            <h1 class="text-3xl md:text-4xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-emerald-400">
+                Neural Lab
+            </h1>
+            <p class="text-gray-400 mt-1">Impara come un neurone prende decisioni.</p>
+        </div>
+
+        <div class="flex gap-4 items-center">
+            <!-- Navigation Tabs -->
+            <div class="flex bg-gray-800 rounded-lg p-1 border border-gray-700">
+                <button onclick="switchView('simulator')" id="tab-simulator" class="px-4 py-2 rounded-md text-sm font-medium transition-colors bg-blue-600 text-white shadow">Simulatore</button>
+                <button onclick="switchView('theory')" id="tab-theory" class="px-4 py-2 rounded-md text-sm font-medium text-gray-400 hover:text-white transition-colors">Teoria</button>
+            </div>
+
+            <!-- Level Switcher (Visible only in Simulator) -->
+            <div id="level-control" class="flex items-center bg-gray-800 p-2 rounded-lg border border-gray-700 ml-4">
+                <span class="text-xs font-bold mr-3 text-blue-300 uppercase tracking-wide">Livello</span>
+                <label class="relative inline-flex items-center cursor-pointer select-none">
+                    <input type="checkbox" id="mode-toggle" class="sr-only">
+                    <div class="w-24 h-8 bg-gray-900 rounded-full border border-gray-600 relative transition-colors overflow-hidden">
+                        <!-- Sliding Knob -->
+                        <div id="toggle-knob" class="absolute left-1 top-1 bg-gray-600 w-10 h-6 rounded-full transition-transform duration-300 ease-in-out z-10 flex items-center justify-center shadow-md"></div>
+                        
+                        <!-- Text Labels -->
+                        <span id="text-base" class="absolute left-2.5 top-2 text-[10px] font-bold text-gray-300 z-0 transition-colors pointer-events-none">BASE</span>
+                        <span id="text-pro" class="absolute right-3 top-2 text-[10px] font-bold text-gray-600 z-0 transition-colors pointer-events-none">PRO</span>
+                    </div>
+                </label>
+            </div>
+        </div>
+    </header>
+
+    <!-- VIEW: SIMULATOR -->
+    <div id="view-simulator" class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 w-full animate-fade-in">
+
+        <!-- LEFT COLUMN: Controls -->
+        <div class="lg:col-span-4 space-y-6">
+            
+            <!-- 1. Scenario Selection -->
+            <div class="bg-gray-800 rounded-xl p-6 border border-gray-700 shadow-lg">
+                <h2 class="text-xl font-semibold mb-4 text-blue-300 flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-6 h-6"><path d="m10 7 5 3-5 3Z"/><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M12 17v4"/><path d="M8 21h8"/></svg>
+                    <span id="section-1-title">Scegli uno Scenario</span>
+                </h2>
+                <div class="grid grid-cols-2 gap-3">
+                    <button onclick="setGate('AND')" class="gate-btn active bg-gray-700 hover:bg-gray-600 p-3 rounded-lg border border-gray-600 transition-all text-left group" data-gate="AND">
+                        <span class="block font-bold text-white group-hover:text-blue-300">AND</span>
+                        <span class="text-xs text-gray-400 mode-base-only">Tutti e due</span>
+                    </button>
+                    <button onclick="setGate('OR')" class="gate-btn bg-gray-700 hover:bg-gray-600 p-3 rounded-lg border border-gray-600 transition-all text-left group" data-gate="OR">
+                        <span class="block font-bold text-white group-hover:text-blue-300">OR</span>
+                        <span class="text-xs text-gray-400 mode-base-only">Almeno uno</span>
+                    </button>
+                    <button onclick="setGate('XOR')" class="gate-btn bg-gray-700 hover:bg-gray-600 p-3 rounded-lg border border-gray-600 transition-all text-left group" data-gate="XOR">
+                        <span class="block font-bold text-white group-hover:text-purple-300">XOR</span>
+                        <span class="text-xs text-gray-400 mode-base-only">O l'uno o l'altro</span>
+                    </button>
+                    <button onclick="setGate('NAND')" class="gate-btn bg-gray-700 hover:bg-gray-600 p-3 rounded-lg border border-gray-600 transition-all text-left group" data-gate="NAND">
+                        <span class="block font-bold text-white group-hover:text-purple-300">NAND</span>
+                        <span class="text-xs text-gray-400 mode-base-only">Contrario di AND</span>
+                    </button>
+                </div>
+                
+                <!-- Scenario Description Box -->
+                <div class="mt-4 p-4 bg-gray-900/50 rounded-lg border border-gray-700 min-h-[80px] flex items-center">
+                    <p id="scenario-text" class="text-sm text-gray-300 italic">Seleziona una logica sopra...</p>
+                </div>
+            </div>
+
+            <!-- 2. Parameter Tuning -->
+            <div class="bg-gray-800 rounded-xl p-6 border border-gray-700 shadow-lg relative overflow-hidden">
+                <!-- Advanced Badge -->
+                <div class="mode-adv-only absolute top-0 right-0 bg-red-900/80 text-red-200 text-xs px-2 py-1 rounded-bl-lg font-mono">w·x + b</div>
+
+                <h2 class="text-xl font-semibold mb-6 text-emerald-300 flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-6 h-6"><line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/><line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/><line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/><line x1="2" x2="6" y1="14" y2="14"/><line x1="10" x2="14" y1="8" y2="8"/><line x1="18" x2="22" y1="16" y2="16"/></svg>
+                    <span id="section-2-title">Regola i parametri</span>
+                </h2>
+
+                <div class="space-y-6">
+                    <!-- W1 Control -->
+                    <div>
+                        <div class="flex justify-between mb-2">
+                            <label class="text-sm font-medium text-gray-300" id="label-w1">Importanza (Peso) Ingresso 1</label>
+                            <span id="val-w1" class="font-mono text-emerald-400">0.0</span>
+                        </div>
+                        <input type="range" id="w1" min="-5" max="5" step="0.1" value="0.5">
+                    </div>
+
+                    <!-- W2 Control -->
+                    <div>
+                        <div class="flex justify-between mb-2">
+                            <label class="text-sm font-medium text-gray-300" id="label-w2">Importanza (Peso) Ingresso 2</label>
+                            <span id="val-w2" class="font-mono text-emerald-400">0.5</span>
+                        </div>
+                        <input type="range" id="w2" min="-5" max="5" step="0.1" value="0.5">
+                    </div>
+
+                    <!-- Bias Control -->
+                    <div class="pt-4 border-t border-gray-700">
+                        <div class="flex justify-between mb-2">
+                            <label class="text-sm font-medium text-gray-300" id="label-b">Soglia di Attivazione</label>
+                            <span id="val-b" class="font-mono text-yellow-400">0.0</span>
+                        </div>
+                        <input type="range" id="b" min="-5" max="5" step="0.1" value="-0.5">
+                        <p class="text-xs text-gray-500 mt-2 mode-base-only">Sposta la barriera senza ruotarla.</p>
+                        <p class="text-xs text-gray-500 mt-2 mode-adv-only">Bias: sposta l'iperpiano dall'origine.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="grid grid-cols-2 gap-4">
+                <button id="btn-reset" class="bg-gray-700 hover:bg-gray-600 text-white font-bold py-3 rounded-xl transition-colors">
+                    Reset
+                </button>
+                <button id="btn-action" class="bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-xl shadow-lg shadow-blue-900/50 transition-all transform active:scale-95 flex justify-center items-center gap-2">
+                    <span id="btn-action-text">Auto-Calibra</span>
+                    <svg id="btn-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5"><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72Z"/><path d="m14 7 3 3"/><path d="M5 6v4"/><path d="M19 14v4"/><path d="M10 2v2"/><path d="M7 8H3"/><path d="M21 16h-4"/><path d="M11 3H9"/></svg>
+                </button>
+            </div>
+            
+            <!-- Loss Bar (Advanced Only) -->
+            <div class="mode-adv-only bg-gray-800 p-4 rounded-xl border border-gray-700">
+                <div class="flex justify-between text-xs text-gray-400 mb-1">
+                    <span>Errore Totale (Loss)</span>
+                    <span id="loss-value">0.00</span>
+                </div>
+                <div class="w-full bg-gray-700 rounded-full h-2.5">
+                    <div id="loss-bar" class="bg-red-500 h-2.5 rounded-full transition-all duration-300" style="width: 100%"></div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- CENTER COLUMN: Visualization -->
+        <div class="lg:col-span-5 flex flex-col gap-6">
+            <div class="bg-gray-800 rounded-xl p-1 shadow-2xl border border-gray-700 relative">
+                <!-- Canvas Overlay Info -->
+                <div class="absolute top-4 left-4 z-10 pointer-events-none">
+                    <span class="bg-black/70 text-white text-xs px-2 py-1 rounded backdrop-blur-sm">Output: y</span>
+                </div>
+                
+                <canvas id="main-canvas" width="500" height="500" class="w-full h-auto rounded-lg bg-gray-900 cursor-crosshair"></canvas>
+                
+                <!-- Legend -->
+                <div class="flex justify-center gap-6 p-3 text-sm">
+                    <div class="flex items-center gap-2">
+                        <span class="w-3 h-3 rounded-full bg-red-500/80 border border-red-300"></span>
+                        <span id="legend-0">Output 0 (NO)</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="w-3 h-3 rounded-full bg-green-500/80 border border-green-300"></span>
+                        <span id="legend-1">Output 1 (SÌ)</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Mathematical Formula (Advanced Only) -->
+            <div class="mode-adv-only bg-gray-900 p-4 rounded-xl border border-gray-700 font-mono text-center text-sm md:text-base text-blue-200">
+                <span class="text-gray-500">y = </span>
+                <span class="text-emerald-400">Step</span>(
+                <span id="formula-w1">0.0</span> <span class="text-gray-400">·</span> x₁ + 
+                <span id="formula-w2">0.0</span> <span class="text-gray-400">·</span> x₂ + 
+                <span id="formula-b">0.0</span>
+                )
+            </div>
+        </div>
+
+        <!-- RIGHT COLUMN: Results & Logic -->
+        <div class="lg:col-span-3 space-y-6">
+            
+            <!-- Truth Table -->
+            <div class="bg-gray-800 rounded-xl p-6 border border-gray-700 shadow-lg">
+                <h3 class="text-lg font-semibold mb-4 text-gray-200">Verifica Risultati</h3>
+                <div class="space-y-2" id="truth-table">
+                    <!-- Rows generated by JS -->
+                </div>
+            </div>
+
+            <!-- Educational Feedback -->
+            <div id="feedback-box" class="bg-blue-900/30 border border-blue-800 p-5 rounded-xl">
+                <h4 class="font-bold text-blue-300 mb-2 flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+                    Info
+                </h4>
+                <p id="feedback-text" class="text-sm text-blue-100 leading-relaxed">
+                    Benvenuto! Seleziona uno scenario e muovi gli slider per vedere come impara il neurone.
+                </p>
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- VIEW: THEORY -->
+    <div id="view-theory" class="hidden max-w-5xl mx-auto w-full animate-fade-in pb-12">
+        
+        <!-- INTRO -->
+        <div class="bg-gray-800 rounded-xl p-8 border border-gray-700 shadow-2xl mb-8">
+            <h2 class="text-2xl font-bold text-blue-300 mb-6 border-b border-gray-700 pb-3 flex items-center gap-3">
+                <span class="bg-blue-900 p-2 rounded-lg"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"></path></svg></span>
+                1. Cos'è un Neurone Artificiale?
+            </h2>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+                <!-- Diagramma SVG Aggiornato -->
+                <div class="bg-gray-900 rounded-xl p-6 border border-gray-700 flex justify-center">
+                    <svg viewBox="0 0 300 160" class="w-full h-auto max-w-[400px]">
+                        <!-- Connessioni -->
+                        <line x1="70" y1="40" x2="175" y2="75" stroke="#64748b" stroke-width="2" />
+                        <line x1="70" y1="110" x2="175" y2="75" stroke="#64748b" stroke-width="2" />
+                        <line x1="200" y1="40" x2="200" y2="50" stroke="#64748b" stroke-width="2" />
+                        
+                        <!-- Input Nodes con label x1 x2 -->
+                        <circle cx="50" cy="40" r="18" fill="#3b82f6" stroke="#1d4ed8" stroke-width="2"/>
+                        <text x="50" y="45" font-size="14" fill="white" font-weight="bold" text-anchor="middle">x₁</text>
+                        
+                        <circle cx="50" cy="110" r="18" fill="#3b82f6" stroke="#1d4ed8" stroke-width="2"/>
+                        <text x="50" y="115" font-size="14" fill="white" font-weight="bold" text-anchor="middle">x₂</text>
+                        
+                        <!-- Summation Node Sigma -->
+                        <circle cx="200" cy="75" r="28" fill="#10b981" stroke="#059669" stroke-width="2"/>
+                        <text x="200" y="82" font-size="24" fill="white" font-weight="bold" text-anchor="middle">Σ</text>
+                        
+                        <!-- Pesi e Bias -->
+                        <text x="110" y="50" font-size="12" fill="#94a3b8">w₁</text>
+                        <text x="110" y="115" font-size="12" fill="#94a3b8">w₂</text>
+                        <text x="185" y="30" font-size="12" fill="#fbbf24">b (bias)</text>
+                        
+                        <!-- Output Line e Label O -->
+                        <line x1="228" y1="75" x2="280" y2="75" stroke="#ef4444" stroke-width="3" marker-end="url(#arrow)"/>
+                        <text x="290" y="80" font-size="14" fill="#fca5a5" font-weight="bold">Output (O)</text>
+                    </svg>
+                </div>
+
+                <!-- Spiegazione -->
+                <div class="space-y-4 text-gray-300 leading-relaxed">
+                    <p>Immagina il neurone come un <strong>giudice matematico</strong> che prende decisioni basandosi su una formula precisa:</p>
+                    
+                    <div class="bg-gray-900 p-3 rounded-lg border border-gray-600 text-center font-mono text-gray-200 text-sm md:text-base shadow-inner">
+                        O = <span class="text-emerald-400">f</span>(w₁x₁ + w₂x₂ + b)
+                    </div>
+
+                    <ul class="space-y-3 mt-4 text-sm">
+                        <li class="flex items-start gap-3">
+                            <span class="bg-blue-900 text-blue-300 px-2 py-0.5 rounded font-bold mt-0.5 shrink-0">x</span>
+                            <span><strong>Input:</strong> I dati in ingresso (es. "Ho il biglietto?", "Ho tempo?").</span>
+                        </li>
+                        <li class="flex items-start gap-3">
+                            <span class="bg-gray-700 text-gray-300 px-2 py-0.5 rounded font-bold mt-0.5 shrink-0">w</span>
+                            <span><strong>Pesi (Weights):</strong> Quanto è importante ogni input? Se w₁ è alto, x₁ conta molto.</span>
+                        </li>
+                        <li class="flex items-start gap-3">
+                            <span class="bg-yellow-900 text-yellow-300 px-2 py-0.5 rounded font-bold mt-0.5 shrink-0">b</span>
+                            <span><strong>Bias:</strong> La soglia di attivazione. Sposta il punto di decisione.</span>
+                        </li>
+                        <li class="flex items-start gap-3">
+                            <span class="bg-emerald-900 text-emerald-300 px-2 py-0.5 rounded font-bold mt-0.5 shrink-0">f</span>
+                            <span><strong>Funzione:</strong> Il "cervello" che trasforma il calcolo in una decisione chiara.</span>
+                        </li>
+                        <li class="flex items-start gap-3">
+                            <span class="bg-red-900 text-red-300 px-2 py-0.5 rounded font-bold mt-0.5 shrink-0">O</span>
+                            <span><strong>Output:</strong> La decisione finale del neurone (es. 0 o 1).</span>
+                        </li>
+                    </ul>
+                    
+                    <p class="text-sm text-gray-400 italic border-l-2 border-blue-500 pl-3 mt-4">
+                        Ma come si passa dalla somma dei numeri alla decisione finale O? Qui entra in gioco la <strong>Funzione di Attivazione (f)</strong>. Vediamole qui sotto.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ACTIVATION FUNCTIONS -->
+        <div class="bg-gray-800 rounded-xl p-8 border border-gray-700 shadow-2xl mb-8">
+            <h2 class="text-2xl font-bold text-blue-300 mb-6 border-b border-gray-700 pb-3 flex items-center gap-3">
+                <span class="bg-purple-900 p-2 rounded-lg"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"></path></svg></span>
+                2. Le Funzioni di Attivazione (Il Cervello del Neurone)
+            </h2>
+            <p class="text-gray-300 mb-6">La somma degli input è solo un numero. La funzione di attivazione decide come "tradurre" quel numero in un output utile.</p>
+            
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <!-- STEP -->
+                <div class="bg-gray-900 p-4 rounded-lg border border-gray-700 flex flex-col items-center">
+                    <h4 class="text-emerald-400 font-bold mb-2">Step (Gradino)</h4>
+                    <canvas id="chart-step" width="150" height="100" class="mb-3 bg-gray-800 rounded"></canvas>
+                    <p class="text-xs text-center text-gray-400">"Tutto o niente". O è acceso (1) o è spento (0). Ottimo per decisioni binarie semplici.</p>
+                </div>
+                <!-- SIGMOID -->
+                <div class="bg-gray-900 p-4 rounded-lg border border-gray-700 flex flex-col items-center">
+                    <h4 class="text-blue-400 font-bold mb-2">Sigmoide</h4>
+                    <canvas id="chart-sigmoid" width="150" height="100" class="mb-3 bg-gray-800 rounded"></canvas>
+                    <p class="text-xs text-center text-gray-400">"Probabilità". L'output è fluido tra 0 e 1 (es. 0.7 = 70% sicuro). Usata per classificazioni sfumate.</p>
+                </div>
+                <!-- RELU -->
+                <div class="bg-gray-900 p-4 rounded-lg border border-gray-700 flex flex-col items-center">
+                    <h4 class="text-orange-400 font-bold mb-2">ReLU</h4>
+                    <canvas id="chart-relu" width="150" height="100" class="mb-3 bg-gray-800 rounded"></canvas>
+                    <p class="text-xs text-center text-gray-400">"Solo positivi". Se negativo diventa 0, altrimenti passa l'input. Velocissima per reti profonde.</p>
+                </div>
+                <!-- TANH -->
+                <div class="bg-gray-900 p-4 rounded-lg border border-gray-700 flex flex-col items-center">
+                    <h4 class="text-purple-400 font-bold mb-2">Tanh</h4>
+                    <canvas id="chart-tanh" width="150" height="100" class="mb-3 bg-gray-800 rounded"></canvas>
+                    <p class="text-xs text-center text-gray-400">Simile alla Sigmoide, ma va da -1 a 1. Centrata sullo zero, utile per dati con valori negativi.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- XOR PROBLEM -->
+        <div class="bg-gray-800 rounded-xl p-8 border border-gray-700 shadow-2xl mb-8">
+            <h2 class="text-2xl font-bold text-red-300 mb-6 border-b border-gray-700 pb-3 flex items-center gap-3">
+                <span class="bg-red-900/50 p-2 rounded-lg"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg></span>
+                3. Il Paradosso dello XOR (Perché il neurone fallisce?)
+            </h2>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-10">
+                <!-- Spiegazione Grafica -->
+                <div class="space-y-6">
+                    <div class="bg-gray-900 p-5 rounded-lg border border-gray-600">
+                        <h4 class="text-lg font-bold text-white mb-2">Cos'è lo XOR? (Esempio del "Dessert Perfetto")</h4>
+                        <p class="text-sm text-gray-300 mb-3 leading-relaxed">
+                            Immagina di essere al ristorante. Vuoi il dessert?
+                        </p>
+                        <ul class="text-sm space-y-2 text-gray-300">
+                            <li>🍰 Solo Torta? <strong class="text-green-400">SÌ (Felice)</strong></li>
+                            <li>🍦 Solo Gelato? <strong class="text-green-400">SÌ (Felice)</strong></li>
+                            <li>🍽️ Niente? <strong class="text-red-400">NO (Triste)</strong></li>
+                            <li>🤮 Torta + Gelato insieme? <strong class="text-red-400">NO (Troppo pieno!)</strong></li>
+                        </ul>
+                        <p class="text-sm text-gray-400 mt-3 italic border-l-2 border-blue-500 pl-3">
+                            Questo è un problema XOR (OR Esclusivo). "O l'uno o l'altro, ma non entrambi".
+                        </p>
+                    </div>
+
+                    <p class="text-gray-300 text-sm">
+                        Un singolo neurone ragiona tracciando <strong>UNA linea retta</strong> sul grafico per separare le risposte SÌ (Verde) dalle risposte NO (Rosso).
+                    </p>
+                </div>
+
+                <!-- Visualizzazione Grafica del Problema -->
+                <div class="flex flex-col gap-4">
+                    <div class="flex justify-between items-center bg-gray-900 p-4 rounded-lg">
+                        <div class="text-center w-1/2">
+                            <h5 class="text-blue-300 font-bold text-sm mb-2">Problema OR (Facile)</h5>
+                            <canvas id="chart-or-problem" width="120" height="120" class="mx-auto bg-gray-800 rounded border border-gray-600"></canvas>
+                            <p class="text-[10px] text-gray-400 mt-1">Una linea SEPARA i rossi dai verdi</p>
+                        </div>
+                        <div class="h-24 w-px bg-gray-700"></div>
+                        <div class="text-center w-1/2">
+                            <h5 class="text-red-300 font-bold text-sm mb-2">Problema XOR (Impossibile)</h5>
+                            <canvas id="chart-xor-problem" width="120" height="120" class="mx-auto bg-gray-800 rounded border border-gray-600"></canvas>
+                            <p class="text-[10px] text-gray-400 mt-1">Nessuna retta può separare i colori!</p>
+                        </div>
+                    </div>
+                    <div class="bg-blue-900/20 border border-blue-800 p-3 rounded text-xs text-blue-200">
+                        <strong>Soluzione:</strong> Per risolvere XOR servono <em>più neuroni</em> (una rete neurale multistrato). Un neurone crea una linea, due neuroni creano due linee che possono isolare la zona centrale.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Hidden Logic & Scripts -->
+    <script>
+        // --- CONFIGURATION & STATE ---
+        const state = {
+            level: 'base', 
+            gate: 'AND',
+            weights: { w1: 0.5, w2: 0.5, b: -0.5 },
+            inputs: [[0,0], [0,1], [1,0], [1,1]],
+            isTraining: false,
+            animFrame: null
+        };
+
+        const gates = {
+            'AND': { 
+                targets: [0, 0, 0, 1], 
+                story: "L'esame Severo: Passi solo se studi (x1) E sei presente (x2).",
+                preset: { w1: 1, w2: 1, b: -1.5 } 
+            },
+            'OR': { 
+                targets: [0, 1, 1, 1], 
+                story: "La festa Aperta: Entri se hai l'invito (x1) OPPURE conosci il DJ (x2).",
+                preset: { w1: 1, w2: 1, b: -0.5 }
+            },
+            'XOR': { 
+                targets: [0, 1, 1, 0], 
+                story: "Il Dessert: Vuoi o la torta o il gelato, ma se li mangi insieme stai male!",
+                preset: null 
+            },
+            'NAND': { 
+                targets: [1, 1, 1, 0], 
+                story: "Lo sciopero: Si lavora sempre TRANNE quando c'è sciopero (x1) E picchetto (x2).",
+                preset: { w1: -1, w2: -1, b: 1.5 }
+            }
+        };
+
+        // --- DOM ELEMENTS ---
+        const canvas = document.getElementById('main-canvas');
+        const ctx = canvas.getContext('2d');
+        const sliderW1 = document.getElementById('w1');
+        const sliderW2 = document.getElementById('w2');
+        const sliderB = document.getElementById('b');
+        const toggle = document.getElementById('mode-toggle');
+        const viewSimulator = document.getElementById('view-simulator');
+        const viewTheory = document.getElementById('view-theory');
+        const levelControl = document.getElementById('level-control');
+        const tabSimulator = document.getElementById('tab-simulator');
+        const tabTheory = document.getElementById('tab-theory');
+
+        // --- NAVIGATION & THEORY DRAWING ---
+        function switchView(viewName) {
+            if (viewName === 'simulator') {
+                viewSimulator.classList.remove('hidden');
+                viewTheory.classList.add('hidden');
+                levelControl.classList.remove('hidden');
+                
+                tabSimulator.classList.remove('text-gray-400', 'hover:text-white');
+                tabSimulator.classList.add('bg-blue-600', 'text-white', 'shadow');
+                
+                tabTheory.classList.add('text-gray-400', 'hover:text-white');
+                tabTheory.classList.remove('bg-blue-600', 'text-white', 'shadow');
+                
+                setTimeout(() => { draw(); }, 50);
+            } else {
+                viewSimulator.classList.add('hidden');
+                viewTheory.classList.remove('hidden');
+                levelControl.classList.add('hidden');
+                
+                tabTheory.classList.remove('text-gray-400', 'hover:text-white');
+                tabTheory.classList.add('bg-blue-600', 'text-white', 'shadow');
+                
+                tabSimulator.classList.add('text-gray-400', 'hover:text-white');
+                tabSimulator.classList.remove('bg-blue-600', 'text-white', 'shadow');
+
+                // Draw theory charts only when tab is opened
+                setTimeout(drawTheoryCharts, 100);
+            }
+        }
+
+        function drawTheoryCharts() {
+            const drawFunc = (id, func, color) => {
+                const c = document.getElementById(id);
+                if(!c) return;
+                const cx = c.getContext('2d');
+                const w = c.width, h = c.height;
+                cx.clearRect(0,0,w,h);
+                
+                // Axis
+                cx.beginPath(); cx.strokeStyle = '#4b5563'; cx.lineWidth = 1;
+                cx.moveTo(0, h/2); cx.lineTo(w, h/2);
+                cx.moveTo(w/2, 0); cx.lineTo(w/2, h);
+                cx.stroke();
+
+                // Curve
+                cx.beginPath(); cx.strokeStyle = color; cx.lineWidth = 2;
+                for(let i=0; i<w; i++) {
+                    // Map i (0..w) to x (-5..5)
+                    const x = (i - w/2) / (w/10);
+                    const yVal = func(x);
+                    // Map yVal to canvas y (h..0) - scaling usually -1..1 or 0..1 to height
+                    let plotY;
+                    if (id === 'chart-relu') {
+                        // ReLU goes 0 to infinity, scale differently
+                        plotY = h/2 - (yVal * (h/4)); 
+                    } else {
+                        // Sigmoid/Tanh/Step usually roughly -1 to 1 range fits
+                        plotY = h/2 - (yVal * (h/2.5));
+                    }
+                    if(i===0) cx.moveTo(i, plotY); else cx.lineTo(i, plotY);
+                }
+                cx.stroke();
+            };
+
+            drawFunc('chart-step', x => x > 0 ? 1 : 0, '#10b981');
+            drawFunc('chart-sigmoid', x => 1/(1+Math.exp(-x)) - 0.5, '#3b82f6'); // -0.5 to center visuals
+            drawFunc('chart-relu', x => Math.max(0, x), '#fb923c');
+            drawFunc('chart-tanh', x => Math.tanh(x), '#a855f7');
+
+            // Draw Separability Charts (Dots)
+            const drawSep = (id, type) => {
+                const c = document.getElementById(id);
+                if(!c) return;
+                const cx = c.getContext('2d');
+                const w = c.width, h = c.height;
+                cx.clearRect(0,0,w,h);
+                
+                // BG Grid
+                cx.fillStyle = '#111827'; cx.fillRect(0,0,w,h);
+
+                // Margin for visibility
+                const m = 0.25;
+                // Define 4 corner points: 0,0(Bottom-Left), 1,0(Bottom-Right), 0,1(Top-Left), 1,1(Top-Right)
+                // Note: Canvas Y is 0 at top, so "1" in math is "m" in canvasY, "0" is "1-m"
+                const pts = [
+                    {x: m, y: 1-m, val: 0},       // 0,0 (Red if OR/XOR)
+                    {x: 1-m, y: 1-m, val: 0},     // 1,0 
+                    {x: m, y: m, val: 0},         // 0,1 
+                    {x: 1-m, y: m, val: 0}        // 1,1 
+                ];
+
+                // Set values based on gate
+                if (type === 'OR') {
+                    pts[0].val = 0; pts[1].val = 1; pts[2].val = 1; pts[3].val = 1;
+                } else { // XOR
+                    pts[0].val = 0; pts[1].val = 1; pts[2].val = 1; pts[3].val = 0;
+                }
+
+                // Draw Separator Line
+                cx.beginPath(); cx.strokeStyle = '#fbbf24'; cx.lineWidth = 2;
+                if (type === 'OR') {
+                    // Diagonal cutting off bottom-left (0,0) - Red
+                    // Raising line to separate Red (0.25, 0.75) from Green neighbors
+                    cx.moveTo(0, h * 0.40); 
+                    cx.lineTo(w * 0.60, h);
+                } else { 
+                    // XOR - Line failing to separate (horizontal middle)
+                    cx.moveTo(0, h/2); 
+                    cx.lineTo(w, h/2);
+                }
+                cx.stroke();
+
+                // Draw Dots
+                pts.forEach(p => {
+                    cx.beginPath();
+                    cx.arc(p.x * w, p.y * h, 6, 0, Math.PI*2);
+                    cx.fillStyle = p.val ? '#22c55e' : '#ef4444'; // Green=1, Red=0
+                    cx.fill();
+                    cx.stroke(); // border
+                });
+            };
+
+            drawSep('chart-or-problem', 'OR');
+            drawSep('chart-xor-problem', 'XOR');
+        }
+
+        // --- CORE MATH FUNCTIONS ---
+        
+        function activation(z) {
+            return z >= 0 ? 1 : 0;
+        }
+
+        function predict(x1, x2, w1, w2, b) {
+            const sum = (x1 * w1) + (x2 * w2) + b;
+            return activation(sum);
+        }
+
+        function rawSum(x1, x2, w1, w2, b) {
+            return (x1 * w1) + (x2 * w2) + b;
+        }
+
+        // --- DRAWING ENGINE (SIMULATOR) ---
+
+        function draw() {
+            if (canvas.offsetParent === null) return;
+
+            const w = canvas.width;
+            const h = canvas.height;
+            const { w1, w2, b } = state.weights;
+            
+            ctx.clearRect(0, 0, w, h);
+
+            const stride = 4; 
+            for (let i = 0; i < w; i += stride) {
+                for (let j = 0; j < h; j += stride) {
+                    const x = (i / w) * 1.4 - 0.2;
+                    const y = 1.2 - (j / h) * 1.4;
+
+                    const z = rawSum(x, y, w1, w2, b);
+                    
+                    if (state.level === 'base') {
+                        if (z >= 0) {
+                            ctx.fillStyle = '#dcfce7'; 
+                        } else {
+                            ctx.fillStyle = '#fee2e2'; 
+                        }
+                    } else {
+                        const sig = 1 / (1 + Math.exp(-z * 5)); 
+                        const r = Math.floor(255 * (1 - sig));
+                        const g = Math.floor(100 * (1 - Math.abs(0.5 - sig) * 2)); 
+                        const blue = Math.floor(255 * sig);
+                        ctx.fillStyle = `rgb(${r}, ${g}, ${blue})`;
+                    }
+                    ctx.fillRect(i, j, stride, stride);
+                }
+            }
+
+            ctx.beginPath();
+            ctx.strokeStyle = state.level === 'base' ? '#1e293b' : '#fbbf24'; 
+            ctx.lineWidth = 3;
+            
+            const xStart = -0.5;
+            const yStart = (-w1 * xStart - b) / w2;
+            const xEnd = 1.5;
+            const yEnd = (-w1 * xEnd - b) / w2;
+
+            const toCanvasX = (val) => (val + 0.2) / 1.4 * w;
+            const toCanvasY = (val) => h - ((val + 0.2) / 1.4 * h);
+
+            ctx.moveTo(toCanvasX(xStart), toCanvasY(yStart));
+            ctx.lineTo(toCanvasX(xEnd), toCanvasY(yEnd));
+            ctx.stroke();
+
+            const currentTargets = gates[state.gate].targets;
+            state.inputs.forEach((input, idx) => {
+                const cx = toCanvasX(input[0]);
+                const cy = toCanvasY(input[1]);
+                const target = currentTargets[idx];
+                
+                ctx.beginPath();
+                ctx.arc(cx, cy, 18, 0, Math.PI * 2);
+                ctx.fillStyle = target === 1 ? 'rgba(34, 197, 94, 0.3)' : 'rgba(239, 68, 68, 0.3)';
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.arc(cx, cy, 10, 0, Math.PI * 2);
+                ctx.fillStyle = target === 1 ? '#15803d' : '#b91c1c'; 
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 2;
+                ctx.fill();
+                ctx.stroke();
+            });
+        }
+
+        // --- LOGIC & UI UPDATES ---
+
+        function updateUI() {
+            const isBase = state.level === 'base';
+            
+            document.querySelectorAll('.mode-base-only').forEach(el => el.style.display = isBase ? 'block' : 'none');
+            document.querySelectorAll('.mode-adv-only').forEach(el => el.style.display = isBase ? 'none' : 'block');
+
+            document.getElementById('label-w1').textContent = isBase ? "Importanza (Peso) A (Asse X)" : "Peso w₁";
+            document.getElementById('label-w2').textContent = isBase ? "Importanza (Peso) B (Asse Y)" : "Peso w₂";
+            document.getElementById('label-b').textContent = isBase ? "Soglia (Bias)" : "Bias b";
+
+            document.getElementById('val-w1').textContent = state.weights.w1.toFixed(2);
+            document.getElementById('val-w2').textContent = state.weights.w2.toFixed(2);
+            document.getElementById('val-b').textContent = state.weights.b.toFixed(2);
+
+            if(!isBase) {
+                document.getElementById('formula-w1').textContent = state.weights.w1.toFixed(1);
+                document.getElementById('formula-w2').textContent = state.weights.w2.toFixed(1);
+                document.getElementById('formula-b').textContent = state.weights.b.toFixed(1);
+            }
+
+            document.getElementById('scenario-text').textContent = isBase ? 
+                gates[state.gate].story : 
+                `Target Vettoriale: [${gates[state.gate].targets.join(', ')}]`;
+
+            const btnText = document.getElementById('btn-action-text');
+            if (isBase) {
+                btnText.textContent = "Mostra Soluzione";
+            } else {
+                btnText.textContent = "Addestra (1 Step)";
+            }
+
+            updateTruthTable();
+            draw();
+        }
+
+        function updateTruthTable() {
+            const container = document.getElementById('truth-table');
+            container.innerHTML = '';
+            
+            let totalError = 0;
+            const currentTargets = gates[state.gate].targets;
+
+            state.inputs.forEach((input, idx) => {
+                const target = currentTargets[idx];
+                const rawSumVal = rawSum(input[0], input[1], state.weights.w1, state.weights.w2, state.weights.b);
+                const output = activation(rawSumVal);
+                const isCorrect = output === target;
+                
+                totalError += Math.pow(target - output, 2); 
+                
+                const row = document.createElement('div');
+                row.className = `flex justify-between items-center p-2 rounded ${isCorrect ? 'bg-green-900/30 border border-green-800' : 'bg-red-900/30 border border-red-800'}`;
+                
+                const inputLabel = state.level === 'base' 
+                    ? `<span class="text-gray-300 font-medium">Situazione ${idx+1}</span>` 
+                    : `<span class="font-mono text-gray-400">[${input[0]}, ${input[1]}]</span>`;
+
+                const resultIcon = isCorrect 
+                    ? '<span class="text-green-400 font-bold">✓</span>' 
+                    : '<span class="text-red-400 font-bold">✕</span>';
+
+                row.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        ${resultIcon}
+                        ${inputLabel}
+                    </div>
+                    <div class="flex items-center gap-4">
+                        <div class="text-xs text-gray-400 flex flex-col items-end">
+                            <span>Atteso: <b class="${target===1?'text-green-300':'text-red-300'}">${target}</b></span>
+                            <span class="mode-adv-only">Calc: ${rawSumVal.toFixed(2)}</span>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(row);
+            });
+
+            const maxError = 4; 
+            const errorPercent = (totalError / maxError) * 100;
+            document.getElementById('loss-bar').style.width = `${errorPercent}%`;
+            document.getElementById('loss-value').textContent = totalError.toFixed(2);
+            document.getElementById('loss-bar').className = `h-2.5 rounded-full transition-all duration-300 ${errorPercent === 0 ? 'bg-green-500' : 'bg-red-500'}`;
+
+            const feedback = document.getElementById('feedback-text');
+            if (totalError === 0) {
+                feedback.innerHTML = "🎉 <b class='text-green-300'>Ottimo lavoro!</b> Il neurone ha imparato perfettamente la regola.";
+            } else if (state.gate === 'XOR' || state.gate === 'XAND') {
+                 feedback.innerHTML = state.level === 'base' 
+                    ? "⚠️ <b class='text-yellow-300'>Attenzione:</b> È impossibile separare i colori verde e rosso con una sola linea dritta qui. I neuroni singoli non possono risolvere questo problema (XOR)."
+                    : "⚠️ <b class='text-yellow-300'>Linearmente Inseparabile:</b> Un singolo percettrone non può risolvere XOR. Serve uno strato nascosto (Multilayer Perceptron).";
+            } else {
+                 feedback.innerHTML = state.level === 'base' 
+                    ? "Ci sono ancora errori. Prova a muovere gli slider per portare tutti i punti nel colore giusto."
+                    : `Errore (Loss): ${totalError}. Regola i pesi per minimizzare l'errore o premi "Addestra".`;
+            }
+        }
+
+        function setGate(gateName) {
+            state.gate = gateName;
+            
+            document.querySelectorAll('.gate-btn').forEach(btn => {
+                if(btn.dataset.gate === gateName) {
+                    btn.classList.add('bg-blue-800', 'border-blue-500', 'ring-2', 'ring-blue-500/50');
+                    btn.classList.remove('bg-gray-700', 'border-gray-600');
+                } else {
+                    btn.classList.remove('bg-blue-800', 'border-blue-500', 'ring-2', 'ring-blue-500/50');
+                    btn.classList.add('bg-gray-700', 'border-gray-600');
+                }
+            });
+
+            state.weights = { w1: Math.random() - 0.5, w2: Math.random() - 0.5, b: Math.random() - 0.5 };
+            syncSliders();
+            updateUI();
+        }
+
+        function syncSliders() {
+            sliderW1.value = state.weights.w1;
+            sliderW2.value = state.weights.w2;
+            sliderB.value = state.weights.b;
+        }
+
+        function animateToWeights(targetW1, targetW2, targetB) {
+            if (state.animFrame) cancelAnimationFrame(state.animFrame);
+            
+            const speed = 0.05;
+            
+            function step() {
+                let diffW1 = targetW1 - state.weights.w1;
+                let diffW2 = targetW2 - state.weights.w2;
+                let diffB = targetB - state.weights.b;
+
+                if (Math.abs(diffW1) < 0.01 && Math.abs(diffW2) < 0.01 && Math.abs(diffB) < 0.01) {
+                    state.weights = { w1: targetW1, w2: targetW2, b: targetB };
+                    syncSliders();
+                    updateUI();
+                    return;
+                }
+
+                state.weights.w1 += diffW1 * speed;
+                state.weights.w2 += diffW2 * speed;
+                state.weights.b += diffB * speed;
+                
+                syncSliders();
+                updateUI();
+                state.animFrame = requestAnimationFrame(step);
+            }
+            step();
+        }
+
+        function trainOneEpoch() {
+            if (state.gate === 'XOR') {
+                canvas.style.transform = "translateX(5px)";
+                setTimeout(() => canvas.style.transform = "translateX(-5px)", 50);
+                setTimeout(() => canvas.style.transform = "translateX(0)", 100);
+                return; 
+            }
+
+            const learningRate = 0.1;
+            const currentTargets = gates[state.gate].targets;
+            
+            state.inputs.forEach((input, i) => {
+                const target = currentTargets[i];
+                const prediction = predict(input[0], input[1], state.weights.w1, state.weights.w2, state.weights.b);
+                const error = target - prediction;
+                
+                if (error !== 0) {
+                    state.weights.w1 += learningRate * error * input[0];
+                    state.weights.w2 += learningRate * error * input[1];
+                    state.weights.b += learningRate * error; 
+                }
+            });
+            
+            syncSliders();
+            updateUI();
+        }
+
+        // --- EVENT LISTENERS ---
+
+        toggle.addEventListener('change', (e) => {
+            state.level = e.target.checked ? 'advanced' : 'base';
+            
+            // Manual Visual Toggle Logic
+            const knob = document.getElementById('toggle-knob');
+            const txtBase = document.getElementById('text-base');
+            const txtPro = document.getElementById('text-pro');
+
+            if (e.target.checked) {
+                // PRO Mode Active
+                knob.classList.add('translate-x-12', 'bg-emerald-600');
+                knob.classList.remove('bg-gray-600');
+                txtBase.classList.remove('text-gray-300'); // Dim Base text
+                txtBase.classList.add('text-gray-600');
+                txtPro.classList.remove('text-gray-600');
+                txtPro.classList.add('text-white'); // Light up Pro text
+            } else {
+                // BASE Mode Active
+                knob.classList.remove('translate-x-12', 'bg-emerald-600');
+                knob.classList.add('bg-gray-600');
+                txtBase.classList.add('text-gray-300'); // Light up Base text
+                txtBase.classList.remove('text-gray-600');
+                txtPro.classList.add('text-gray-600'); // Dim Pro text
+                txtPro.classList.remove('text-white');
+            }
+
+            updateUI();
+        });
+
+        [sliderW1, sliderW2, sliderB].forEach(el => {
+            el.addEventListener('input', (e) => {
+                if (state.animFrame) cancelAnimationFrame(state.animFrame);
+                state.weights[e.target.id] = parseFloat(e.target.value);
+                updateUI();
+            });
+        });
+
+        document.getElementById('btn-reset').addEventListener('click', () => {
+             state.weights = { w1: 0.1, w2: 0.1, b: 0.1 };
+             syncSliders();
+             updateUI();
+        });
+
+        document.getElementById('btn-action').addEventListener('click', () => {
+            if (state.level === 'base') {
+                const preset = gates[state.gate].preset;
+                if (preset) {
+                    animateToWeights(preset.w1, preset.w2, preset.b);
+                } else {
+                    alert("Questo scenario è troppo complesso per una semplice retta! (Passa alla modalità PRO per capire perché)");
+                }
+            } else {
+                trainOneEpoch();
+            }
+        });
+
+        // Initialize
+        setGate('AND');
+    </script>
+</body>
+</html>
